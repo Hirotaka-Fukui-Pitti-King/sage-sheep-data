@@ -39,6 +39,7 @@ Requires the [rv](https://github.com/A2-ai/rv) R environment manager, R 4.6 comp
 Set-Location C:\github\sage-sheep-data
 rv.exe run -e "source('scripts/audit-source.R'); audit_source()"
 rv.exe run -e "source('scripts/import-local-snapshots.R'); import_local_snapshots('C:/github/sage-sheep')"
+rv.exe run -e "source('scripts/audit-data-release.R'); audit_data_release()"
 rv.exe run -e "targets::tar_make()"
 rv.exe run -e "targets::tar_read(calibration_complete); targets::tar_read(exhibit_figures_verified); targets::tar_read(interpretation_complete)"
 ```
