@@ -38,15 +38,16 @@ Requires the [rv](https://github.com/A2-ai/rv) R environment manager, R 4.6 comp
 ```powershell
 Set-Location C:\github\sage-sheep-data
 rv.exe run -e "source('scripts/audit-source.R'); audit_source()"
-rv.exe run -e "source('scripts/import-local-snapshots.R'); import_local_snapshots('C:/github/sage-sheep')"
+$env:SAGE_SHEEP_ORIGINAL_REPO = "C:/github/sage-sheep"
+rv.exe run -e "targets::tar_make(script='_targets_import.R', store='_targets/import')"
 rv.exe run -e "source('scripts/audit-data-release.R'); audit_data_release()"
 rv.exe run -e "targets::tar_make()"
 rv.exe run -e "targets::tar_read(calibration_complete); targets::tar_read(exhibit_figures_verified); targets::tar_read(interpretation_complete)"
 ```
 
-The importer checks that all inputs exist **before writing anything**, leaves the originals untouched, writes no CSV files, round-trip-validates numeric and textual values, records row/column counts and MD5 hashes in `data/metadata/input-inventory.parquet`, and verifies copied frozen production files byte-for-byte. It requires the 310 production summaries and the full migration/FEVD audits from the original completed run. If the original files are not present, the import fails rather than inventing numerical results or downloading a different data vintage.
+The isolated `_targets_import.R` stage calls the importer without interfering with the analysis `_targets.R` store. The importer checks that all inputs exist **before writing anything**, leaves the originals untouched, writes no CSV files, round-trip-validates numeric and textual values, records row/column counts and MD5 hashes in `data/metadata/input-inventory.parquet`, and verifies copied frozen production files byte-for-byte. It requires the 310 production summaries and the full migration/FEVD audits from the original completed run. If the original files are not present, the import fails rather than inventing numerical results or downloading a different data vintage.
 
-The `targets` graph then verifies the numerical results against the frozen Parquet comparison tables, including the original 14-country means of foreign long-run variance shares (consumption: 34.6420224% and 30.6852363%; output: 1.5991721% and 0.9528318%). A source parsing audit is not a successful numerical rerun; execute the commands above on the author's workstation and preserve the complete logs.
+After import, `scripts/audit-data-release.R` independently checks the 369 local Parquet files against the recorded inventory and checks the 310 original production hashes. The `targets` graph then verifies the numerical results against the frozen Parquet comparison tables, including the original 14-country means of foreign long-run variance shares (consumption: 34.6420224% and 30.6852363%; output: 1.5991721% and 0.9528318%). A source parsing audit is not a successful numerical rerun; execute the commands above on the author's workstation and preserve the complete logs.
 
 ## Original data sources and release/vintage constraints
 
@@ -54,7 +55,7 @@ The `targets` graph then verifies the numerical results against the frozen Parqu
 - **ICP 2021**, World Bank, household/NPISH nominal food and total consumption expenditures: [ICP data](https://www.worldbank.org/en/programs/icp/data).
 - **Penn World Table 11.0**, capital-output ratios, depreciation and growth, published 7 October 2025: [PWT 11.0](https://www.rug.nl/ggdc/productivity/pwt/) (dataset DOI [10.34894/FABVLR](https://doi.org/10.34894/FABVLR); **this is PWT's DOI, not this study's data DOI**).
 - **External Wealth of Nations**, April 2026 vintage: net foreign assets excluding gold. Keep the 2010–2023 country coverage and vintage from the paper.
-- **IMF Primary Commodity Price System**, World Bank Pink Sheet, Statistics Norway salmon-price series, and legacy IMF lamb prices: international commodity prices and backcasts. These have distinct reporting vintages and provenance.
+- **IMF Primary Commodity Price System**, World Bank Pink Sheet, Statistics Norway salmon-price series, and legacy IMF lamb prices: international commodity prices and backcasts. These have distinct reporting vintages and provenance. The IMF's copyright and usage terms can restrict bulk redistribution; do not publish IMF source records or reconstructed bulk price datasets without checking the applicable permission: [IMF copyright terms](https://www.imf.org/en/About/copyright-and-terms).
 - **IMF WEO**, manufactures unit value index; **FAOSTAT** food-price series; **World Bank WDI**, relevant national accounts and real consumption.
 - **Africa Supply and Use Tables (ASUT)**, 2010–2019, seven-country calibrated intermediate coefficients.
 
