@@ -42,7 +42,7 @@ reference_paths <- function(stems) {
 required_parquet_files <- function(paths) {
   missing_paths <- paths[!file.exists(paths)]
   if (length(missing_paths)) {
-    stop("Missing Parquet inputs. Run import_local_snapshots() first:\n",
+    stop("Missing Parquet inputs. Obtain the public deposited files (git pull; git lfs pull for optional archived draws):\n",
          paste(missing_paths,collapse="\n"))
   }
   stopifnot(all(endsWith(paths,".parquet")),all(file.info(paths)$size>0))

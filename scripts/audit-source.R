@@ -1,6 +1,7 @@
 # Source-only audit: no target execution, API access, or network access.
 audit_source <- function() {
-  paths <- c("_targets.R","_targets_import.R","scripts/import-local-snapshots.R",
+  paths <- c("_targets.R","_targets_frozen.R","_targets_import.R",
+    list.files("scripts",pattern="\\.R$",full.names=TRUE),
     list.files("R",pattern="\\.R$",full.names=TRUE))
   stopifnot(length(paths)>=12L,all(file.exists(paths)))
   invisible(lapply(paths,function(path) parse(file=path,encoding="UTF-8")))

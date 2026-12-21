@@ -141,7 +141,7 @@ compare_interpretation_table <- function(path,ref,keys) {
       if(length(delta)) maximum <- max(delta)
       if(any(delta>1e-10+1e-12*abs(b[keep])))
         stop("Numeric mismatch: ",nm," / ",k," / max abs ",maximum)
-    } else if(!identical(a[keep],b[keep])) stop("Label mismatch: ",nm," / ",k)
+    } else if(any(keep) && !identical(a[keep],b[keep])) stop("Label mismatch: ",nm," / ",k)
     data.frame(table=nm,column=k,rows=nrow(x),missing=sum(!keep),
                max_abs_difference=maximum,stringsAsFactors=FALSE)
   })

@@ -1,7 +1,8 @@
-# Optional, isolated targets stage: convert frozen local input snapshots to Parquet.
+# Optional author-only stage: restore snapshots for historical replay. Use a separate checkout.
 # No sampler, network download, CSV output, or changes to original source files.
 library(targets)
 source("scripts/import-local-snapshots.R")
+source("scripts/import-estimation-initialization.R")
 
 tar_option_set(error="stop")
 
@@ -13,6 +14,6 @@ list(
     if (!nzchar(original_repository) || !dir.exists(original_repository)) {
       stop("Set SAGE_SHEEP_ORIGINAL_REPO to the local validated sage-sheep checkout")
     }
-    import_local_snapshots(original_repository)
+    c(import_local_snapshots(original_repository), import_estimation_initialization(original_repository))
   },format="file",cue=tar_cue(mode="always"))
 )

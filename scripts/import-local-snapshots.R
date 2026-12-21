@@ -148,8 +148,29 @@ import_local_snapshots <- function(original_repository) {
             "country_steady_state","target_comparison")) {
         production_key(parsed,"iso3c")
       }
+      if (kind == "source" && stem == "annual_commodity_real_prices") {
+        snapshot_by_year <- split(parsed, parsed$year)
+        parsed <- do.call(rbind, lapply(snapshot_by_year, function(table) {
+          values <- table$dlog_muv[is.finite(table$dlog_muv)]
+          stopifnot(!length(values) || max(values)-min(values)<1e-10)
+          data.frame(year=table$year[1],dlog_muv=if(length(values)) values[1] else NA_real_)
+        }))
+      }
+      if (kind == "source" && stem == "domestic_food_price_passthrough_panel")
+        parsed <- parsed[c("iso3c","year","food_cpi","general_cpi","dlog_food_cpi","dlog_general_cpi")]
       dest_file <- destinations[[stem]]
-      write_validated_parquet(parsed,dest_file)
+      if (!file.exists(dest_file)) write_validated_parquet(parsed,dest_file)
+      else {
+        existing <- nanoparquet::read_parquet(dest_file)
+        stopifnot(identical(names(parsed),names(existing)),identical(dim(parsed),dim(existing)))
+        for (col in names(parsed)) {
+          a <- parsed[[col]]; b <- existing[[col]]
+          stopifnot(identical(is.na(a),is.na(b)))
+          keep <- !is.na(a)
+          if (is.numeric(a) && is.numeric(b)) stopifnot(all(abs(a[keep]-b[keep])<=1e-10+1e-12*abs(b[keep])))
+          else stopifnot(identical(as.character(a[keep]),as.character(b[keep])))
+        }
+      }
       audit_rows[[source_index]] <- register(
         kind,stem,source_file,dest_file,nrow(parsed),ncol(parsed))
       message("Parquet: ",kind," / ",stem)
@@ -182,7 +203,7 @@ import_local_snapshots <- function(original_repository) {
               length(reference_audit)+length(production_audit_rows),
             length(unique(inventory_table$destination))==nrow(inventory_table))
   audit_file <- write_validated_parquet(
-    inventory_table,"data/metadata/input-inventory.parquet")
+    inventory_table,"data/metadata/frozen-replay-inventory.parquet")
   message("Imported ",nrow(inventory_table),
           " original tables as Parquet or copied immutable frozen Parquet.")
   message("Audit: ",audit_file)

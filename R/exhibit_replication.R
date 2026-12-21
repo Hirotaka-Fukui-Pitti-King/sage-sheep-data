@@ -121,7 +121,7 @@ verify_exhibit_tables <- function(generated, reference, out) {
         if (any(delta > 1e-10+1e-12*abs(b[keep]))) {
           stop("Numerical mismatch: ",nm," / ",v," / max abs difference ",diff)
         }
-      } else if(!identical(a[keep],b[keep])) {
+      } else if(any(keep) && !identical(a[keep],b[keep])) {
         stop("Value mismatch: ",nm," / ",v)
       }
       rows[[length(rows)+1L]] <- data.frame(table=nm,column=v,rows=nrow(x),

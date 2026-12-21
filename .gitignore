@@ -2,10 +2,9 @@
 /rv/library/
 /_targets/
 /output/
-/data/source/
-/data/reference/
-/data/production/
-/data/metadata/
 /*.Rhistory
 /.quarto/
 **/*.quarto_ipynb
+
+# Generated outputs and temporary environment setup; never ignore approved Parquet deposits.
+*.tmp

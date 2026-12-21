@@ -1,11 +1,11 @@
 # Audit exactly the local snapshots required for the publication-stage pipeline.
 # No GitHub Actions, no network I/O and no data mutation.
-audit_data_release <- function() {
+audit_frozen_replay <- function() {
   source("R/replication_inputs.R",local=TRUE)
   source("R/production_parquet.R",local=TRUE)
   source("R/exhibit_replication.R",local=TRUE)
   source("R/figure_reference_names.R",local=TRUE)
-  inventory_path <- "data/metadata/input-inventory.parquet"
+  inventory_path <- "data/metadata/frozen-replay-inventory.parquet"
   if (!file.exists(inventory_path)) {
     stop("Missing local import inventory: ",inventory_path)
   }
@@ -52,5 +52,20 @@ audit_data_release <- function() {
   message("PASS: all 369 inventory MD5 hashes and 310 original production MD5 hashes.")
   message("PASS: 1,680 frozen country FEVD medians; 88 expected SVG names.")
   message("No data were uploaded; review licences and the data release policy separately.")
+  invisible(TRUE)
+}
+
+
+audit_data_release <- function() {
+  path <- "data/metadata/input-inventory.parquet"
+  inventory <- nanoparquet::read_parquet(path)
+  stopifnot(nrow(inventory)==65L,!anyDuplicated(inventory$destination),
+            all(file.exists(inventory$destination)))
+  stopifnot(identical(unname(tools::md5sum(inventory$destination)),inventory$md5))
+  for (i in seq_len(nrow(inventory))) {
+    x <- nanoparquet::read_parquet(inventory$destination[i])
+    stopifnot(nrow(x)==inventory$rows[i],ncol(x)==inventory$columns[i])
+  }
+  message("PASS: 65 published analysis-ready input and reference tables; all MD5, row and column checks.")
   invisible(TRUE)
 }
