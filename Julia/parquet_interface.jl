@@ -4,7 +4,9 @@ import Parquet2
 
 function soe_read_parquet(path)
     endswith(path,".parquet") && isfile(path) || error("Missing Parquet input: ",path)
-    DataFrame(Parquet2.Dataset(path);copycols=true)
+    # Windows may retain mapped file handles after materializing a DataFrame.
+    # The writer must be able to replace or remove a file immediately after reading it.
+    DataFrame(Parquet2.Dataset(path; use_mmap = !Sys.iswindows()); copycols = true)
 end
 
 function parquet_scalar_equal(a,b;atol=0.0,rtol=0.0)
