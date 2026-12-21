@@ -102,12 +102,8 @@ import_local_snapshots <- function(original_repository) {
     snapshot
   }
 
-  inventory <- vector("list",length(origin_sources)+length(origin_references)+
-                     length(frozen_summaries)+length(production_audits))
-  inventory_cursor <- 0L
   register <- function(kind,stem,original,destination,rows,columns) {
-    inventory_cursor <<- inventory_cursor+1L
-    inventory[[inventory_cursor]] <<- data.frame(
+    data.frame(
       kind=kind,stem=stem,source_relative=substring(original,nchar(local_root)+2L),
       destination=destination,rows=as.integer(rows),columns=as.integer(columns),
       source_md5=unname(tools::md5sum(original)),
@@ -117,7 +113,9 @@ import_local_snapshots <- function(original_repository) {
   import_csv <- function(kind,stems,original_paths,destinations) {
     stopifnot(identical(stems,names(original_paths)),
               identical(stems,names(destinations)))
-    for (stem in stems) {
+    audit_rows <- vector("list",length(stems))
+    for (source_index in seq_along(stems)) {
+      stem <- stems[[source_index]]
       source_file <- file.path(local_root,original_paths[[stem]])
       parsed <- load_original_csv(source_file)
       if (stem=="wdi_country_year") {
@@ -152,17 +150,19 @@ import_local_snapshots <- function(original_repository) {
       }
       dest_file <- destinations[[stem]]
       write_validated_parquet(parsed,dest_file)
-      register(kind,stem,source_file,dest_file,nrow(parsed),ncol(parsed))
+      audit_rows[[source_index]] <- register(
+        kind,stem,source_file,dest_file,nrow(parsed),ncol(parsed))
       message("Parquet: ",kind," / ",stem)
     }
+    audit_rows
   }
 
-  import_csv("source",names(origin_sources),origin_sources,
-             source_paths(names(origin_sources)))
-  import_csv("reference",names(origin_references),origin_references,
-             reference_paths(names(origin_references)))
+  source_audit <- import_csv("source",names(origin_sources),origin_sources,
+                             source_paths(names(origin_sources)))
+  reference_audit <- import_csv("reference",names(origin_references),origin_references,
+                                reference_paths(names(origin_references)))
 
-  for (source_file in c(frozen_summaries,production_audits)) {
+  production_audit_rows <- lapply(c(frozen_summaries,production_audits),function(source_file) {
     relative_path <- substring(source_file,nchar(production_root)+2L)
     dest_file <- file.path("data/production",relative_path)
     dir.create(dirname(dest_file),recursive=TRUE,showWarnings=FALSE)
@@ -176,9 +176,10 @@ import_local_snapshots <- function(original_repository) {
     snapshot <- nanoparquet::read_parquet(dest_file)
     register("production",relative_path,source_file,dest_file,
              nrow(snapshot),ncol(snapshot))
-  }
-  inventory_table <- do.call(rbind,inventory)
-  stopifnot(nrow(inventory_table)==length(inventory),
+  })
+  inventory_table <- do.call(rbind,c(source_audit,reference_audit,production_audit_rows))
+  stopifnot(nrow(inventory_table)==length(source_audit)+
+              length(reference_audit)+length(production_audit_rows),
             length(unique(inventory_table$destination))==nrow(inventory_table))
   audit_file <- write_validated_parquet(
     inventory_table,"data/metadata/input-inventory.parquet")
