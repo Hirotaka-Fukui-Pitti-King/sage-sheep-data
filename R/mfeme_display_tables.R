@@ -2,26 +2,23 @@
 # row/column definitions and testing every cell against its earlier rounding.
 
 
-mfeme_tables <- function() {
-  ex <- "output/redesign/replication_exhibits/tables"
-  cal <- "output/redesign/replication_calibration/calibration"
-  mech <- "output/redesign/replication_interpretation/mechanisms/tables"
-  check <- function(p,n) {
-    x <- nanoparquet::read_parquet(p)
+mfeme_tables <- function(inputs, verification) {
+  stopifnot(length(verification)==3L)
+  check <- function(path,n) {
+    x <- nanoparquet::read_parquet(path)
     stopifnot(length(unique(x$table))==n,all(is.finite(x$max_abs_difference)))
   }
-  check("output/redesign/replication_exhibits/fresh-comparison.parquet",20L)
-  check("output/redesign/replication_calibration/table-verification.parquet",9L)
-  check("output/redesign/replication_interpretation/fresh-comparison.parquet",14L)
-  read <- function(root,n) nanoparquet::read_parquet(file.path(root,paste0(n,".parquet")))
-  load <- function(n) read(ex,n)
+  check(verification[[1]],20L)
+  check(verification[[2]],9L)
+  check(verification[[3]],14L)
+  load <- function(n) nanoparquet::read_parquet(ordered_paths(inputs,n)[[1]])
   co <- production_countries()
   specs <- c("S1","S2")
   pars <- c("rho_A","rho_T","sigma_A","sigma_T","phi_B","s_A","s_T","h_A","h_T")
   metrics <- c("y_sd","c_sd","ratio","yc_corr","y_ac1","c_ac1","c_m_corr","c_x_corr")
   shocks <- c("A","T","M_first","X_residual","external_share")
   vol <- c("external_c_sd","domestic_c_sd","floor")
-  a <- read(cal,"target_comparison")
+  a <- load("target_comparison")
   a <- a[match(co,a$iso3c),]
   stopifnot(identical(a$iso3c,co))
   summary_rows <- function(x) {
@@ -55,8 +52,8 @@ mfeme_tables <- function() {
   summ <- load("country_parameter_diagnostics")
   sdg <- load("country_sdg")
   dat <- load("country_data"); fit <- load("country_fit"); pred <- load("country_pred")
-  budget <- read(mech,"impact_budget_decomposition")
-  support <- read(mech,"common_support_diagnostics")
+  budget <- load("impact_budget_decomposition")
+  support <- load("common_support_diagnostics")
   main <- list()
   main[["tbl-food-main-assessment"]] <- rbind(
     t(vapply(metrics[1:5][c(1,2,3,4,NA_integer_)],function(k) {
@@ -143,7 +140,7 @@ mfeme_tables <- function() {
 
 write_mfeme_display_tables <- function(inputs, verification, layout_file) {
   stopifnot(all(file.exists(c(inputs, verification, layout_file))))
-  tables <- mfeme_tables()
+  tables <- mfeme_tables(inputs,verification)
   layout <- nanoparquet::read_parquet(layout_file)
   stopifnot(nrow(layout)==4569L,setequal(layout$table_id,names(tables)))
   production_key(layout,c("table_id","row","column"))

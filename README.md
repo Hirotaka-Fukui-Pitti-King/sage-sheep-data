@@ -1,55 +1,99 @@
 # Food import dependence and the transmission of international food-price shocks in Sub-Saharan Africa
 
-Replication package for the final manuscript dated 21 December 2026. The default `targets` graph runs the original four-sector small-open-economy model, conventional priors, stationary Kalman likelihood, multistart MAP optimization, ForwardDiff NUTS and posterior analysis **from the analysis-ready data**. It does not read previously saved MCMC draws or use an author's private repository.
+Replication package for the final manuscript dated 21 December 2026. The default
+R/targets graph reproduces the reported tables and figures using the original
+archived posterior results. It does not run Julia, optimize posterior modes, or
+resample any chains. The separate full-estimation graph is `_targets_mcmc.R`,
+which starts from the archived analysis-ready inputs and reproduces all
+numerical stages including Julia MCMC.
 
-## Data and computational scope
+## Quick reproduction of the published results
 
-The repository contains 65 analysis-ready input and numerical reference Parquet tables and a checksum inventory. The inputs include the exact country-specific annual macroeconomic sample (226 observations), disjoint price indices (252 country-years), calibration inputs, prior parameters, original optimization starts (only fixed starting coordinates), a historical numerical regression point, and independent baseline solver comparison tables. Frozen publication reference tables are included for comparison, never as a substitute for a fresh posterior. The precise archived country calibration is used after independently recalculating and verifying it in R, to avoid introducing last-digit changes to the original estimation input.
-
-This is full **estimation-to-exhibits** replication, not a claim that untouched third-party source databases are redistributed here. Original BACI commodity matching, vintage retrieval, and upstream construction of the analysis-ready snapshots predate this package; the frozen analysis inputs avoid substituting different database releases. The independent solver results are validation inputs, not posterior outputs. The data provenance and vintage notes below identify the original providers. The package is not currently a registered DOI deposit.
-
-## Start on Windows (or use equivalent commands on Linux/macOS)
-
-Use Julia 1.12.6, R 4.6, rv (at least 0.22), Cairo SVG support and Arial or an equivalent available font. The original Julia `Project.toml` and `Manifest.toml` are archived in `environment/original/`. A separate environment is prepared by adding Parquet2 with **PRESERVE_ALL** and verifying every original dependency version and source hash. This is a fail-closed setup: a dependency conflict must be resolved explicitly, not by updating the numerical packages. The newly resolved Parquet I/O environment should be committed after a successful local setup; until then the I/O dependency resolution is not fully frozen.
+Use R 4.6, rv, Cairo SVG support and Arial or an equivalent installed font.
+The repository contains 65 analysis-ready input and reference Parquet tables
+and their checksum inventory. The publication replay additionally requires the
+340 archived production Parquet files under `data/production/`: 310 numerical
+summary and diagnostic inputs, 28 posterior sample tables (112,000 retained
+draws), and two original audit tables. These are exact copies from the original
+research repository at commit `502b132c264543eb5ee7ac04ce55bbd7bb02d762`. If those
+files have not yet been deposited, ask the author to finish the archived-data
+deposit; don't rerun estimation as a substitute.
 
 ```powershell
 Set-Location C:\github
 git clone https://github.com/Hirotaka-Fukui-Pitti-King/sage-sheep-data.git
 Set-Location C:\github\sage-sheep-data
 rv.exe sync --locked
-rv.exe run --no-sync -e "source('scripts/audit-data-release.R'); audit_data_release(); source('scripts/audit-source.R'); audit_source()"
-julia --startup-file=no scripts/setup-julia.jl
-julia --project=environment/replication --startup-file=no scripts/check-julia.jl
-rv.exe run --no-sync -e "targets::tar_make()"
-rv.exe run --no-sync -e "print(targets::tar_read(replication_complete)); print(nanoparquet::read_parquet('output/redesign/headline-comparison.parquet'))"
+rv.exe run --no-sync -e "source('scripts/audit-data-release.R'); audit_frozen_replay(); source('scripts/audit-source.R'); audit_source()"
+rv.exe run --no-sync -e "targets::tar_make(store='_targets/replay')"
+rv.exe run --no-sync -e "print(targets::tar_read(replication_complete, store='_targets/replay'))"
 ```
 
-If already cloned, use `git pull --ff-only origin main` instead of cloning again. The first run is computationally expensive; the default is sequential production jobs, avoiding uncontrolled memory use. Two isolated Julia processes are used during the parallel equivalence probe. Subsequent calls resume the checked local targets store and complete chain results with content signatures. A changed input, source or environment that invalidates a completed numerical fingerprint requires a new output directory/clean clone; never delete the archived research outputs or force a stale fingerprint to pass.
+If already cloned, use `git pull --ff-only origin main` rather than cloning.
+The replay recalculates the calibration, posterior-based aggregated results,
+interpretation results and 94 display-table datasets. It compares numbers
+to the archived paper tables, checks the 4,569 display cells and recreates
+88 exhibit SVGs plus 13 interpretation SVGs. It verifies the exact original
+production input MD5 hashes, 112,000 saved posterior draws, unique chain
+and iteration keys, and FEVD reference values. It does not claim to rerun the
+original MCMC or rederive the stored IRF summaries from individual IRF draws.
+The 709 MB of intermediate full IRF samples is not duplicated in this repository.
 
-## Dependency graph
+The author can populate the archive from the frozen original local checkout.
+This copies only the approved existing results (about 28 MB) and, if present,
+the verified resolved Julia environment. It validates before copying and before
+committing, then commits and pushes the selected files. It does not write over
+any existing archived data or run a numerical estimation.
 
-1. Audit the frozen inputs, reconstruct the analytical calibration and annual likelihood observations, verify the exact archived production calibration and foreign price processes.
-2. Recompute Julia structural and dynamic checks against the independent solver and the 56 baseline/perturbed likelihood checks. Validate the stationary Kalman likelihood, transformed prior and parameter-cache behavior.
-3. Optimize all 14 fixed-cost (S1/FP) multistart MAP jobs; then estimate the 14 estimated-cost (S2/EP) MAP jobs using the freshly computed S1 modes as additional starting points. Fixed archived historical starts are optimization coordinates only, not modes reused as answers.
-4. Recompute the prior predictive checks for the original five test countries, density/gradient and isolation checks for all 28 jobs, independent-process equivalence checks, BFA smoke and pilot chains, ZAF smoke chains and independent likelihood comparisons. Only the two exactly identified original ZAF prior-tail points may receive the original narrow reviewed treatment after new independent checks; unexpected failures stop execution.
-5. Re-run every production NUTS chain: **28 jobs × 4 chains × 1,000 discarded warmup + 1,000 retained draws**. Preserve the original seeds, target acceptance 0.90, depth 10, ForwardDiff, isolated likelihood and diagnostic thresholds. Check the retained log target, rank R-hat, bulk/tail ESS, divergences, depth saturation, and E-BFMI.
-6. Using 100 evenly spaced draws per chain, regenerate 400 quantitative draws per job, IRFs, FEVD, stationary and predictive moments, with 5 predictive replicates per selected draw. ZAF also requires all 400 independent likelihood checks for each specification. Total: 112,000 retained draws, 11,200 quantitative draws, 56,000 predictive replicates.
-7. Rebuild numerical exhibit tables (20), SVG figures (88), interpretation tables (14) and figures (13), and the 94 submission display-table datasets. Record differences against frozen publication values, including the mean country posterior-median foreign shares of long-run growth variance.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-frozen-results.ps1 -OriginalRepository C:\github\sage-sheep
+```
 
-All generated tables, draws, diagnostics, manifests, and comparison reports are Parquet; no CSV is generated. The original model/priors/sampler are not modified for a different substantive specification. The archived numerical results must not be overwritten by new runs; stochastic or machine-dependent differences are reported, even when the rounded headline is unchanged.
+The replay outputs are written under `output/redesign/replication_calibration/`,
+`replication_exhibits/`, `replication_interpretation/` and `display_tables/`.
+Previously generated MCMC output under `output/redesign/nuts_conventional/`
+is not consumed or removed.
 
-## Reading the results
+## Full reproduction including Julia MCMC (optional, computationally expensive)
 
-- `output/redesign/nuts_conventional/ForwardDiff/production/`: new chains, posterior samples, sampler checks and post-estimation outputs.
-- `output/redesign/production-inventory.parquet`: new production output checksums.
-- `output/redesign/replication_calibration/`: recalculated equilibrium and calibration checks.
-- `output/redesign/replication_exhibits/` and `replication_interpretation/`: freshly generated figures, tables and cellwise comparison reports.
-- `output/redesign/display_tables/`: 94 labeled display datasets, with original and recomputed display strings and cellwise agreement across 4,569 cells.
-- `output/redesign/headline-comparison.parquet`: fresh percentages, paper percentages and percentage-point differences.
+Run this only when independently reproducing the estimation itself, in a
+separate clone so that outputs and caches from the publication replay cannot
+overwrite one another. It is not required for checking the submitted paper's
+saved results.
 
-The archived paper values are 34.6420224% and 30.6852363% for consumption; 1.5991721% and 0.9528318% for output. Fresh runs must meet the statistical diagnostics, and any differences in the headline or paper cells require review. A successful source or data audit is not a successful MCMC replication. The newly adapted Julia/Parquet graph has not yet been executed in the author's environment.
+Use Julia 1.12.6, R 4.6, rv (at least 0.22), Cairo SVG support and Arial or an
+equivalent font. The original Julia `Project.toml` and `Manifest.toml` are
+archived in `environment/original/`. The additional Parquet I/O dependency is
+resolved with PRESERVE_ALL and every original numerical package is verified.
+The author should publish the verified resolved environment in
+`environment/replication/` so third parties need not resolve it again.
 
-The optional historical replay graph is `_targets_frozen.R`. It requires the original additional frozen production summary Parquets in `data/production`; it is not required for the default graph. The author-only `_targets_import.R` is supplied for importing those snapshots from the original local checkout into a separate checkout. The optional archival posterior results must be distinguished from new outputs.
+```powershell
+Set-Location C:\github
+git clone https://github.com/Hirotaka-Fukui-Pitti-King/sage-sheep-data.git sage-sheep-data-mcmc
+Set-Location C:\github\sage-sheep-data-mcmc
+rv.exe sync --locked
+julia --startup-file=no scripts/setup-julia.jl
+julia --project=environment/replication --startup-file=no scripts/check-julia.jl
+rv.exe run --no-sync -e "targets::tar_make(script='_targets_mcmc.R', store='_targets/mcmc')"
+rv.exe run --no-sync -e "print(targets::tar_read(replication_complete, store='_targets/mcmc'))"
+```
+
+The full graph does not read archived posterior draws. It recomputes all 28
+MAP optimizations and production NUTS jobs, each using four chains with 1,000
+warmup and 1,000 retained draws. All original seeds, priors, likelihood,
+diagnostic thresholds and independent checks are preserved. It regenerates
+the 11,200 quantitative draws, 56,000 predictive replicates and all exhibits,
+and records differences against the archived research. Source, environment
+and input fingerprints protect numerical results; don't delete archived
+research output or bypass an invalidated fingerprint.
+
+The complete Julia pipeline is present, but an end-to-end rerun of the newly
+packaged code has not been verified. The archived paper mean foreign shares
+are 34.6420224% and 30.6852363% for consumption and 1.5991721% and 0.9528318%
+for output. This is estimation-to-exhibits replication from analysis-ready
+data, not reproduction of upstream original-provider vintage retrieval and
+commodity matching. All tabular data and outputs use Parquet.
 
 ## Original data sources and vintages
 

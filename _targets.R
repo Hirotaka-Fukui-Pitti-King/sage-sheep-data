@@ -1,3 +1,4 @@
+# Recreate all publication results without running Julia or MCMC.
 library(targets)
 source("R/replication_inputs.R")
 source("R/production_parquet.R")
@@ -11,7 +12,7 @@ source("R/run_final_model_calibration.R")
 source("R/build_final_soe_paper_exhibits.R")
 source("R/analyze_economic_interpretation.R")
 source("R/analyze_final_economic_mechanisms.R")
-source("R/mcmc_replication.R")
+source("R/frozen_production.R")
 source("R/mfeme_display_tables.R")
 source("scripts/audit-data-release.R")
 
@@ -20,9 +21,9 @@ tar_option_set(error="stop",memory="transient",garbage_collection=TRUE)
 list(
   tar_target(environment_files,c("rv.lock","rproject.toml"),format="file"),
   tar_target(public_inventory,"data/metadata/input-inventory.parquet",format="file"),
-  tar_target(public_data_files, required_parquet_files(
+  tar_target(public_data_files,required_parquet_files(
     nanoparquet::read_parquet(public_inventory)$destination),format="file"),
-  tar_target(public_data_verified, {
+  tar_target(public_data_verified,{
     stopifnot(all(file.exists(public_data_files)))
     audit_data_release()
   }),
@@ -33,10 +34,16 @@ list(
   tar_target(wdi_input_files,required_parquet_files(interpretation_wdi_source()),format="file"),
   tar_target(exhibit_reference_files,required_parquet_files(exhibit_reference_tables()),format="file"),
   tar_target(interpretation_reference_files,required_parquet_files(interpretation_reference()),format="file"),
-  tar_target(exhibit_root,file.path(replication_root(),"ForwardDiff","production")),
+  tar_target(exhibit_root,"data/production/ForwardDiff/production"),
   tar_target(exhibit_out,"output/redesign/replication_exhibits"),
   tar_target(calibration_out,"output/redesign/replication_calibration"),
   tar_target(interpretation_out,"output/redesign/replication_interpretation"),
+  tar_target(production_audit,"data/production/migration-audit-full.parquet",format="file"),
+  tar_target(verified_country_fe,"data/production/verified-country-fe-full.parquet",format="file"),
+  tar_target(production_summary_files,exhibit_production_inputs(exhibit_root),format="file"),
+  tar_target(posterior_draw_files,required_parquet_files(frozen_posterior_paths(exhibit_root)),format="file"),
+  tar_target(production_verified,verify_frozen_production(
+    exhibit_root,production_summary_files,posterior_draw_files,production_audit,verified_country_fe)),
   tar_target(calibration_tables,{
     stopifnot(isTRUE(public_data_verified),all(file.exists(environment_files)))
     run_final_model_calibration(
@@ -53,75 +60,61 @@ list(
     calibration_verified,calibration_out),format="file"),
   tar_target(calibration_complete,verify_estimation_inputs(
     estimation_inputs,calibration_reference_files,calibration_verified,calibration_out),format="file"),
-  tar_target(julia_code, replication_code_files(), format="file"),
-  tar_target(julia_locks, replication_environment(), format="file"),
-  tar_target(initialization_files, required_parquet_files(replication_initialization()), format="file"),
-  tar_target(preflight, run_replication_preflight(julia_code, julia_locks,
-      initialization_files, calibration_production, calibration_complete,
-      c(calibration_input_files, estimation_inputs)), format="file"),
-  tar_target(country, production_countries(), iteration="vector"),
-  tar_target(map_fixed, run_replication_map(country,"S1",preflight),
-      pattern=map(country), format="file"),
-  tar_target(map_estimated, run_replication_map(country,"S2",c(preflight,map_fixed)),
-      pattern=map(country), format="file"),
-  tar_target(all_maps, c(map_fixed,map_estimated), format="file"),
-  tar_target(job, production_jobs("full"), iteration="vector"),
-  tar_target(ad_checks, run_replication_ad(job,all_maps),
-      pattern=map(job), format="file"),
-  tar_target(prior_job, as.vector(outer(c("BFA","MRT","SEN","KEN","ZAF"),c("S1","S2"),
-      function(co,sp) paste(sp,co,sep="/"))), iteration="vector"),
-  tar_target(prior_checks, run_replication_prior(prior_job,all_maps),
-      pattern=map(prior_job), format="file"),
-  tar_target(probe_checks, run_replication_probes(all_maps), format="file"),
-  tar_target(pilot_checks, run_replication_pilots(ad_checks,prior_checks,probe_checks), format="file"),
-  tar_target(readiness, run_replication_readiness(pilot_checks,ad_checks,prior_checks,probe_checks), format="file"),
-  tar_target(production, run_replication_production(job,readiness),
-      pattern=map(job), format="file"),
-  tar_target(production_inventory, verify_fresh_collection(production), format="file"),
-  tar_target(exhibit_tables,{
-    stopifnot(file.exists(production_inventory))
-    run_exhibit_builder(exhibit_root,exhibit_out,"tables",production,TRUE,environment_files)
-  },format="file"),
-  tar_target(exhibit_tables_verified, compare_fresh_tables(exhibit_tables,exhibit_reference_files,
-    exhibit_table_keys(),file.path(exhibit_out,"fresh-comparison.parquet")),format="file"),
-  tar_target(headline_comparison, compare_headlines(exhibit_tables),format="file"),
+  tar_target(exhibit_tables,run_exhibit_builder(exhibit_root,exhibit_out,"tables",
+    production_summary_files,production_verified,environment_files),format="file"),
+  tar_target(exhibit_tables_verified,verify_exhibit_tables(
+    exhibit_tables,exhibit_reference_files,exhibit_out),format="file"),
   tar_target(exhibit_figures,{
     stopifnot(file.exists(exhibit_tables_verified))
-    run_exhibit_builder(exhibit_root,exhibit_out,"figures",production,TRUE,environment_files)
+    run_exhibit_builder(exhibit_root,exhibit_out,"figures",
+      production_summary_files,production_verified,environment_files)
   },format="file"),
   tar_target(exhibit_figures_verified,verify_exhibit_figure_set(
     exhibit_figures,expected_figure_names(),exhibit_out),format="file"),
+  tar_target(interpretation_model_verified,{
+    stopifnot(file.exists(exhibit_tables_verified))
+    verify_interpretation_model(
+      ordered_paths(exhibit_tables,c("country_fit","country_fe","country_summ","country_ir")),
+      ordered_paths(exhibit_reference_files,c("country_fit","country_fe","country_summ","country_ir")))
+  }),
   tar_target(interpretation_external,analyze_economic_interpretation(
     ordered_paths(c(interpretation_input_files,wdi_input_files),
       c(names(interpretation_sources()),"wdi_country_year","wdi_indicator_manifest")),
     ordered_paths(exhibit_tables,c("country_fit","country_fe","country_summ","country_ir")),
-    interpretation_out,environment_files,file.exists(exhibit_tables_verified)),format="file"),
+    interpretation_out,environment_files,interpretation_model_verified),format="file"),
+  tar_target(interpretation_external_verified,verify_interpretation_stage(
+    interpretation_external,interpretation_reference_files,
+    interpretation_out,"external"),format="file"),
   tar_target(interpretation_mechanisms,{
-    stopifnot(all(file.exists(interpretation_external)))
+    stopifnot(file.exists(interpretation_external_verified))
     analyze_final_economic_mechanisms(
       ordered_paths(c(interpretation_input_files,wdi_input_files),
         c(names(interpretation_sources()),"wdi_country_year","wdi_indicator_manifest")),
       ordered_paths(exhibit_tables,c("country_fit","country_fe","country_summ","country_ir")),
-      ordered_paths(interpretation_external,c("historical_foreign_only_paths","country_model_data")),
-      interpretation_out,environment_files,file.exists(exhibit_tables_verified))
+      ordered_paths(interpretation_external,
+        c("historical_foreign_only_paths","country_model_data")),
+      interpretation_out,environment_files,interpretation_model_verified)
   },format="file"),
-  tar_target(interpretation_comparison, compare_fresh_tables(
-    c(interpretation_external,interpretation_mechanisms),interpretation_reference_files,
-    interpretation_keys(),file.path(interpretation_out,"fresh-comparison.parquet")),format="file"),
+  tar_target(interpretation_mechanisms_verified,verify_interpretation_stage(
+    interpretation_mechanisms,interpretation_reference_files,
+    interpretation_out,"mechanisms"),format="file"),
+  tar_target(interpretation_complete,verify_interpretation_collection(
+    interpretation_external,interpretation_mechanisms,
+    interpretation_external_verified,interpretation_mechanisms_verified,
+    interpretation_out),format="file"),
   tar_target(display_tables,write_mfeme_display_tables(
     c(exhibit_tables,calibration_tables,interpretation_mechanisms),
-    c(exhibit_tables_verified,calibration_complete,interpretation_comparison),manuscript_table_layout),format="file"),
+    c(exhibit_tables_verified,calibration_complete,interpretation_complete[basename(interpretation_complete)=="table-verification.parquet"]),
+    manuscript_table_layout),format="file"),
   tar_target(replication_complete,{
-    stopifnot(length(display_tables)==94L,all(file.exists(c(display_tables,headline_comparison,
-      exhibit_figures_verified,interpretation_comparison))))
-    figures <- c(interpretation_external,interpretation_mechanisms)
-    figures <- figures[endsWith(figures,".svg")]
-    stopifnot(length(figures)==13L,all(file.info(figures)$size>0L))
-    mismatch_count <- sum(vapply(display_tables,function(path) sum(!nanoparquet::read_parquet(path)$display_matches),numeric(1)))
-    if(mismatch_count>0L) warning("Fresh displayed cells differ from the final paper: ",mismatch_count)
-    list(display_cell_mismatches=mismatch_count,production_jobs=28L,retained_draws=112000L,quantitative_draws=11200L,
-      predictive_replicates=56000L,display_tables=length(display_tables),
-      exhibit_figures=length(exhibit_figures),interpretation_figures=length(figures),
-      headline_comparison=headline_comparison)
+    stopifnot(isTRUE(public_data_verified),isTRUE(production_verified),
+      length(display_tables)==94L,all(file.exists(c(display_tables,exhibit_figures_verified,interpretation_complete))))
+    mismatch_count <- sum(vapply(display_tables,function(path)
+      sum(!nanoparquet::read_parquet(path)$display_matches),numeric(1)))
+    if(mismatch_count!=0L) stop("Archived display-cell mismatches: ",mismatch_count)
+    list(mode="archived posterior replay",production_jobs=28L,retained_draws=112000L,
+      display_cell_mismatches=mismatch_count,display_tables=length(display_tables),
+      exhibit_figures=length(exhibit_figures),
+      interpretation_figures=sum(endsWith(c(interpretation_external,interpretation_mechanisms),".svg")))
   })
 )
