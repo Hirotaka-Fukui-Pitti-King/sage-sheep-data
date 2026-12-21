@@ -1,0 +1,11 @@
+/.Rproj.user/
+/rv/library/
+/_targets/
+/output/
+/data/source/
+/data/reference/
+/data/production/
+/data/metadata/
+/*.Rhistory
+/.quarto/
+**/*.quarto_ipynb
