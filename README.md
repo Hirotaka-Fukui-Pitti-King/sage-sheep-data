@@ -11,13 +11,14 @@ numerical stages including Julia MCMC.
 
 Use R 4.6, rv, Cairo SVG support and Arial or an equivalent installed font.
 The repository contains 65 analysis-ready input and reference Parquet tables
-and their checksum inventory. The publication replay additionally requires the
-340 archived production Parquet files under `data/production/`: 310 numerical
+and their checksum inventory, plus 340 archived production Parquet files under
+`data/production/`: 310 numerical
 summary and diagnostic inputs, 28 posterior sample tables (112,000 retained
 draws), and two original audit tables. These are exact copies from the original
-research repository at commit `502b132c264543eb5ee7ac04ce55bbd7bb02d762`. If those
-files have not yet been deposited, ask the author to finish the archived-data
-deposit; don't rerun estimation as a substitute.
+research repository at commit `502b132c264543eb5ee7ac04ce55bbd7bb02d762`.
+All 340 archived Parquet files were checked against the original Git blob hashes
+and byte sizes. The local migration audit also confirmed 112,000 retained draws
+and byte-identical copies before publication.
 
 ```powershell
 Set-Location C:\github
@@ -39,11 +40,10 @@ and iteration keys, and FEVD reference values. It does not claim to rerun the
 original MCMC or rederive the stored IRF summaries from individual IRF draws.
 The 709 MB of intermediate full IRF samples is not duplicated in this repository.
 
-The author can populate the archive from the frozen original local checkout.
-This copies only the approved existing results (about 28 MB) and, if present,
-the verified resolved Julia environment. It validates before copying and before
-committing, then commits and pushes the selected files. It does not write over
-any existing archived data or run a numerical estimation.
+The archive and resolved Julia environment are already published. The following
+command records the author-only archival procedure for provenance; readers
+should not run it. It validates the approximately 28 MB archived results before
+copying and committing, without overwriting archived data or estimating the model.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-frozen-results.ps1 -OriginalRepository C:\github\sage-sheep
@@ -65,8 +65,13 @@ Use Julia 1.12.6, R 4.6, rv (at least 0.22), Cairo SVG support and Arial or an
 equivalent font. The original Julia `Project.toml` and `Manifest.toml` are
 archived in `environment/original/`. The additional Parquet I/O dependency is
 resolved with PRESERVE_ALL and every original numerical package is verified.
-The author should publish the verified resolved environment in
-`environment/replication/` so third parties need not resolve it again.
+The resolved `Project.toml` and `Manifest.toml` are published in
+`environment/replication/`: all 291 original dependency entries retain their
+versions and source hashes, and Parquet2 0.2.35 and its additional dependencies
+are pinned. `setup-julia.jl` therefore instantiates this environment without
+resolving a new one. The deposited CondaPkg/Pixi configuration records the
+Windows x86-64 Python/SymPy environment; other operating systems have not been
+validated.
 
 ```powershell
 Set-Location C:\github
