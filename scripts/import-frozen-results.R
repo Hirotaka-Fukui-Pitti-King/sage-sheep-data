@@ -19,6 +19,8 @@ import_frozen_results <- function(original_repository) {
   relative <- substring(sources,nchar(source_root)+2L)
   destinations <- file.path("data/production",relative)
   stopifnot(length(destinations)==340L,!anyDuplicated(destinations))
+  present <- list.files("data/production",recursive=TRUE,all.files=TRUE,full.names=TRUE,no..=TRUE)
+  if(!all(present %in% destinations)) stop("Unexpected archived files; nothing will be published.")
   # Do not overwrite an existing archive, even when the source has changed.
   expected_md5 <- unname(tools::md5sum(sources))
   existing <- file.exists(destinations)
